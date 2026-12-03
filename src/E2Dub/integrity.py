@@ -14,7 +14,7 @@ import sys
 
 
 # Replaced only when the publisher intentionally rotates the offline key.
-PUBLIC_KEY_HEX = "23bf54c9d41a4ad3eb9bb5193c1249e5d1eeb832894141c5e476a32af684e0f1"
+PUBLIC_KEY_HEX = "6125db122284761e0b45e9cd9f2898dd7db3e3b42df049f15d768ff7113b8276"
 MANIFEST_NAME = "integrity_manifest.json"
 SIGNATURE_NAME = "integrity_manifest.sig"
 Q = 2 ** 255 - 19
