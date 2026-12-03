@@ -1,0 +1,68 @@
+#!/bin/sh
+set -e
+
+# Stop every worker this plugin can have running, including the FFmpeg
+# processes it spawned.  Scanning /proc rather than relying on pkill keeps this
+# working on minimal receiver images that ship no procps.
+e2dub_signal_workers() {
+    SIGNAL="$1"
+    for PROCESS_DIR in /proc/[0-9]*; do
+        [ -r "$PROCESS_DIR/cmdline" ] || continue
+        # Match worker executables, never an installer/SSH shell whose inline
+        # command happens to mention a plugin path.
+        EXECUTABLE="$(readlink "$PROCESS_DIR/exe" 2>/dev/null || true)"
+        case "${EXECUTABLE##*/}" in
+            python*|ffmpeg*) ;;
+            *) continue ;;
+        esac
+        COMMAND_LINE="$(tr '\000' ' ' < "$PROCESS_DIR/cmdline" 2>/dev/null || true)"
+        case "$COMMAND_LINE" in
+            *'/Plugins/Extensions/E2Dub/e2dub_audio_helper.py'*|\
+            *'/Plugins/Extensions/E2Dub/e2dub_subtitle_helper.py'*|\
+            *'/Plugins/Extensions/E2Dub/e2dub_dvb_audio_tap.py'*|\
+            *'/Plugins/Extensions/E2Dub/e2dub_relay.py'*|\
+            *'/Plugins/Extensions/E2Dub/e2dub_http.py'*|\
+            *'/Plugins/Extensions/E2Dub/'*|\
+            *'127.0.0.1:19876'*|\
+            *'127.0.0.1:19877'*|\
+            *'127.0.0.1:19878'*|\
+            *'e2dub.ts'*)
+                kill "-$SIGNAL" "${PROCESS_DIR##*/}" 2>/dev/null || true
+                ;;
+        esac
+    done
+}
+
+e2dub_signal_workers TERM
+sleep 2
+# Anything still alive after SIGTERM is holding a tuner or a socket the new
+# version needs, so it must not survive the upgrade.
+e2dub_signal_workers KILL
+sleep 1
+
+# Ask local OpenWebif to restore the exact DVB reference before removal.  A
+# GUI restart in postrm is the fallback when OpenWebif is not installed.
+if [ -s /tmp/e2dub-original-ref ] && [ -x /usr/bin/python3 ]; then
+    ORIGINAL_REF="$(head -c 512 /tmp/e2dub-original-ref | tr -d '\r\n')"
+    case "$ORIGINAL_REF" in
+        *:*)
+            /usr/bin/python3 - "$ORIGINAL_REF" <<'PY' >/dev/null 2>&1 || true
+import sys
+try:
+    from urllib.parse import quote
+    from urllib.request import urlopen
+except ImportError:
+    sys.exit(0)
+reference = quote(sys.argv[1], safe="")
+urlopen("http://127.0.0.1/web/zap?sRef=" + reference, timeout=5).read(64)
+PY
+            ;;
+    esac
+fi
+
+rm -f /tmp/e2dub-audio-helper-state /tmp/e2dub-subtitle-helper-state \
+    /tmp/e2dub-audio-relay-state /tmp/e2dub-audio-http-state \
+    /tmp/e2dub-subtitle-events /tmp/e2dub-audio-input-state \
+    /tmp/e2dub-subtitle-input-state
+rm -f /tmp/e2dub-original-ref
+exit 0

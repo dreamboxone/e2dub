@@ -1,0 +1,102 @@
+#!/bin/sh
+set -e
+PLUGIN_DIR=/usr/lib/enigma2/python/Plugins/Extensions/E2Dub
+chmod 755 "$PLUGIN_DIR/e2dub_audio_helper.py" "$PLUGIN_DIR/e2dub_subtitle_helper.py"
+chmod 755 "$PLUGIN_DIR/e2dub_dvb_audio_tap.py"
+chmod 755 "$PLUGIN_DIR/e2dub_relay.py"
+chmod 755 "$PLUGIN_DIR/e2dub_http.py"
+chmod 755 "$PLUGIN_DIR/integrity.py"
+rm -f "$PLUGIN_DIR"/*.pyc "$PLUGIN_DIR"/*.pyo
+
+# Refuse a modified/repacked payload before restarting Enigma2.
+/usr/bin/python "$PLUGIN_DIR/integrity.py" "$PLUGIN_DIR"
+
+# Correct the 0.1.4 path without losing an existing key, then create the key
+# only when absent. Never truncate a key during upgrades.
+KEY_FILE=/root/apikey.txt
+LEGACY_KEY_FILE=/apikey.txt
+if [ ! -e "$KEY_FILE" ] && [ -f "$LEGACY_KEY_FILE" ] && [ ! -L "$LEGACY_KEY_FILE" ]; then
+    mv "$LEGACY_KEY_FILE" "$KEY_FILE"
+fi
+if [ ! -e "$KEY_FILE" ]; then
+    umask 077
+    : > "$KEY_FILE"
+fi
+if [ ! -f "$KEY_FILE" ] || [ -L "$KEY_FILE" ]; then
+    echo "e2dub: $KEY_FILE must be a regular file" >&2
+    exit 1
+fi
+chown root:root "$KEY_FILE"
+chmod 600 "$KEY_FILE"
+
+rm -f /tmp/E2LivDub.log
+: > /tmp/e2dub.log
+chmod 600 /tmp/e2dub.log
+
+# Restart the GUI so the new code is actually loaded.  The old script did this
+# only when dreamboxctl existed and never checked the result, so installing
+# over a running translation silently left the previous version in memory and
+# the viewer had to restart Enigma2 by hand.  Try every mechanism this image
+# might have, then verify the process really was replaced.
+e2dub_restart_gui() {
+    OLD_PID="$1"
+    # Ask, but never wait.  dreamboxctl blocks indefinitely on service
+    # commands while the plugin is playing its local stream - measured on a
+    # Dreambox One: currentService, position and duration all hang, only
+    # volume answers - and an upgrade happens precisely while it is playing.
+    # Waiting for the command meant the verification below never ran, so the
+    # GUI kept the old code and the viewer had to restart it by hand.
+    if command -v dreamboxctl >/dev/null 2>&1; then
+        ( dreamboxctl restart >/dev/null 2>&1 || true ) &
+    elif command -v systemctl >/dev/null 2>&1 &&
+            systemctl -q is-active enigma2.service 2>/dev/null; then
+        ( systemctl restart enigma2.service >/dev/null 2>&1 || true ) &
+    elif [ -x /etc/init.d/enigma2 ]; then
+        ( /etc/init.d/enigma2 restart >/dev/null 2>&1 || true ) &
+    else
+        (
+            init 4 >/dev/null 2>&1 || true
+            sleep 2
+            init 3 >/dev/null 2>&1 || true
+        ) &
+    fi
+
+    # Wait for the old process to go away.  A restart that works shows a new
+    # PID within a couple of seconds; traced on a Dreambox One, dreamboxctl
+    # restart never had any effect at all while the plugin was playing, and
+    # the SIGTERM below is what actually replaced the GUI.  Keep the grace
+    # short: half a minute of nothing looks like a failed install.
+    WAITED=0
+    while [ "$WAITED" -lt 8 ]; do
+        CURRENT_PID="$(pidof enigma2 2>/dev/null | awk '{print $1}')"
+        [ "$CURRENT_PID" = "$OLD_PID" ] || return 0
+        sleep 1
+        WAITED=$((WAITED + 1))
+    done
+    kill -TERM "$OLD_PID" >/dev/null 2>&1 || true
+    WAITED=0
+    while [ "$WAITED" -lt 8 ]; do
+        CURRENT_PID="$(pidof enigma2 2>/dev/null | awk '{print $1}')"
+        [ "$CURRENT_PID" = "$OLD_PID" ] || return 0
+        sleep 1
+        WAITED=$((WAITED + 1))
+    done
+    kill -KILL "$OLD_PID" >/dev/null 2>&1 || true
+}
+
+ENIGMA_PID="$(pidof enigma2 2>/dev/null | awk '{print $1}')"
+if [ -n "$ENIGMA_PID" ]; then
+    (
+        # Ignore the hangup the package manager or a closing SSH session sends
+        # when it exits, so the restart is never lost half way through.
+        trap '' HUP
+        # Let dpkg/opkg release their locks first.
+        sleep 3
+        e2dub_restart_gui "$ENIGMA_PID"
+    ) </dev/null >/dev/null 2>&1 &
+fi
+
+# The package is normally copied to /tmp before dpkg -i. Remove only e2dub
+# installer packages; never touch unrelated files in /tmp.
+rm -f /tmp/enigma2-plugin-extensions-e2dub_*.deb
+exit 0

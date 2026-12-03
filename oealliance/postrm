@@ -1,0 +1,28 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove|purge)
+        # Keep /root/apikey.txt so reinstalling does not destroy user data.
+        rm -f /tmp/e2dub.log /tmp/E2LivDub.log /tmp/e2dub-audio-helper-state /tmp/e2dub-subtitle-helper-state \
+            /tmp/e2dub-audio-relay-state /tmp/e2dub-audio-http-state \
+            /tmp/e2dub-subtitle-events /tmp/e2dub-audio-input-state \
+            /tmp/e2dub-subtitle-input-state
+        rm -f /tmp/e2dub-original-ref
+        if pidof enigma2 >/dev/null 2>&1; then
+            (
+                sleep 3
+                if command -v systemctl >/dev/null 2>&1 && systemctl -q is-active enigma2.service; then
+                    systemctl restart enigma2.service
+                elif [ -x /etc/init.d/enigma2 ]; then
+                    /etc/init.d/enigma2 restart
+                else
+                    init 4
+                    sleep 2
+                    init 3
+                fi
+            ) </dev/null >/dev/null 2>&1 &
+        fi
+        ;;
+esac
+exit 0

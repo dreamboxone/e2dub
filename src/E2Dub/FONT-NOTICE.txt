@@ -1,0 +1,45 @@
+e2dub bundled subtitle fonts
+
+The plugin author has confirmed that permission is held to redistribute all
+font files bundled with this package. The files are exposed in the user
+interface as Font 1 through Font 6, numbered in the order listed here.
+
+Font 1: Sahel-VF.otf
+Font 2: Adobe-arabic-shin.ttf
+Font 3: VIP-Rawy-Bold.ttf
+Font 4: Arabic-UIDisplay-Bold.otf
+Font 5: ae_AlMateen.ttf
+Font 6: Vazirmatn-SemiBold.ttf  (SIL Open Font License, see OFL-Vazirmatn.txt)
+
+Font 6 is the default. It has the most complete diacritic attachment tables
+of the bundled faces (MarkToBase, MarkToLigature and MarkToMark), and it covers
+Latin, Arabic-Indic and Persian digits. Those GPOS tables can position marks
+correctly in shaping engines that use them. DreamOS's Enigma2 text renderer
+does not apply GPOS mark anchors, so tanwin may still be misplaced there with
+any bundled font; fixing that requires a different subtitle rendering path.
+
+Withdrawn
+---------
+76KacstFarsi.ttf was removed. It carried no GPOS table for shaping engines
+that use GPOS; it declared U+06F9 with an empty glyph, so every Persian nine disappeared
+from numbers; and it drew the zero-width non-joiner as a visible bar, so the
+nim-fasele printed as "|". A configuration still naming it now falls back to
+the default.
+
+Modifications made to the bundled files
+---------------------------------------
+Some faces declared a character in their cmap and then drew nothing for it.
+A renderer falls back to another font only for a character the selected font
+does not claim at all, so such an entry renders as a hole that no fallback
+repairs. Others drew the zero-width formatting characters as a visible bar or
+arrow, which is an editing aid rather than something a subtitle should show.
+
+tools/repair_font_holes.py removes those cmap entries and blanks those control
+glyphs. It changes no outline, adds and removes no glyph, and renames nothing.
+Re-run it to verify: it reports "no holes found" on a repaired bundle.
+
+  Adobe-arabic-shin.ttf      U+200C U+200D U+200E U+200F blanked
+  Arabic-UIDisplay-Bold.otf  U+200C U+200D U+200E U+200F blanked
+  VIP-Rawy-Bold.ttf          cmap entries for U+0653 U+0654 U+0655 U+0670
+                             removed (empty glyphs)
+  ae_AlMateen.ttf            U+200E U+200F blanked

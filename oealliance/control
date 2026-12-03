@@ -1,0 +1,13 @@
+Package: enigma2-plugin-extensions-e2dub
+Version: 5.9.12-r1
+Section: extra
+Priority: optional
+Architecture: all
+Maintainer: e2dub
+Depends: enigma2, ffmpeg, python3-core, ca-certificates
+Provides: enigma2-plugin-extensions-e2dub-vuplus4k, enigma2-plugin-extensions-e2dub-dreambox4k
+Conflicts: enigma2-plugin-extensions-e2dub-vuplus4k, enigma2-plugin-extensions-e2dub-dreambox4k
+Replaces: enigma2-plugin-extensions-e2dub-vuplus4k, enigma2-plugin-extensions-e2dub-dreambox4k
+Description: E2Dub live translation for supported 4K OE-Alliance receivers
+ Architecture-independent Python 3 package for the supported 4K receiver
+ families covered by the existing E2Dub OE-Alliance compatibility profile.

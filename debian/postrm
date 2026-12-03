@@ -1,0 +1,25 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove|purge)
+        rm -f /root/apikey.txt
+        # Clean up the incorrect path created by version 0.1.4, if present.
+        rm -f /apikey.txt
+        rm -f /tmp/e2dub.log /tmp/E2LivDub.log
+        rm -f /tmp/e2dub-audio-helper-state /tmp/e2dub-subtitle-helper-state \
+            /tmp/e2dub-audio-relay-state /tmp/e2dub-audio-http-state \
+            /tmp/e2dub-subtitle-events /tmp/e2dub-audio-input-state \
+            /tmp/e2dub-subtitle-input-state
+        rm -f /tmp/e2dub-original-ref
+
+        # Restart the GUI after dpkg has completed removal of the plugin.
+        if command -v dreamboxctl >/dev/null 2>&1 && pidof enigma2 >/dev/null 2>&1; then
+            (
+                sleep 3
+                dreamboxctl restart
+            ) </dev/null >/dev/null 2>&1 &
+        fi
+        ;;
+esac
+exit 0
