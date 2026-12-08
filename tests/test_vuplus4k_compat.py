@@ -110,7 +110,7 @@ class VuPlus4KCompatibilityTests(unittest.TestCase):
     def test_common_built_ipk_has_valid_members_and_python3_workers(self):
         path = os.path.join(
             ROOT, "dist",
-            "enigma2-plugin-extensions-e2dub_5.9.12-r1_all.ipk",
+            "enigma2-plugin-extensions-e2dub_5.9.17-r1_all.ipk",
         )
         with open(path, "rb") as handle:
             archive = handle.read()
@@ -134,7 +134,7 @@ class VuPlus4KCompatibilityTests(unittest.TestCase):
         with tarfile.open(fileobj=io.BytesIO(members["control.tar.gz"]),
                           mode="r:gz") as control_tar:
             control = control_tar.extractfile("./control").read()
-            self.assertIn(b"Version: 5.9.12-r1", control)
+            self.assertIn(b"Version: 5.9.17-r1", control)
             self.assertIn(b"Architecture: all", control)
             self.assertNotIn(b"arm64", control.lower())
             for script in ("./postinst", "./prerm", "./postrm"):

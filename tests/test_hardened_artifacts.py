@@ -72,12 +72,12 @@ class HardenedArtifactTests(unittest.TestCase):
 
     def test_public_deb_contains_only_hardened_sensitive_sources(self):
         self._assert_hardened(os.path.join(
-            ROOT, "dist", "enigma2-plugin-extensions-e2dub_5.9.12-r1_all.deb"
+            ROOT, "dist", "enigma2-plugin-extensions-e2dub_5.9.17-r1_all.deb"
         ))
 
     def test_public_ipk_contains_only_hardened_sensitive_sources(self):
         self._assert_hardened(os.path.join(
-            ROOT, "dist", "enigma2-plugin-extensions-e2dub_5.9.12-r1_all.ipk"
+            ROOT, "dist", "enigma2-plugin-extensions-e2dub_5.9.17-r1_all.ipk"
         ))
 
 

@@ -274,9 +274,8 @@ class LifecycleTests(unittest.TestCase):
             start.assert_called_once()
         plugin = load_plugin()
         plugin.config.plugins.e2dub.outputMode.value = 'subtitles'
-        plugin.config.plugins.e2dub.subtitle.avDelay.value = '.60'
         controller = plugin.E2DubController(FakeSession())
-        for delay in ('0.60', '0.70', '0.80', '1.20'):
+        for delay in ('5.00', '5.25', '6.50'):
             plugin.config.plugins.e2dub.subtitle.avDelay.value = delay
             self.assertAlmostEqual(controller._subtitle_relay_delay() +
                                    controller._stream_buffer_duration_ms() / 1000., float(delay))

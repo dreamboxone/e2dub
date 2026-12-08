@@ -31,7 +31,7 @@ except (ImportError, ValueError):
 class SubtitleEngine(EngineProcesses):
     """Live subtitles with an optional fixed, monotonic viewer A/V delay.
 
-    Gemini always receives the pre-delay transport stream.  When the DreamOS
+    Gemini always receives the pre-delay transport stream. When the viewer
     subtitle delay is enabled, the broadcaster TS is held in the bounded RAM
     relay, remuxed bit-exact to an isolated local DVB identity, and played at
     1.000x through Enigma2's native HTTP/TS service.  No seek, Timeshift,
@@ -86,11 +86,8 @@ class SubtitleEngine(EngineProcesses):
     def _start_oe_capture(self, context):
         r = self.runtime
         # OE-Alliance streamproxy answers 401 whenever the image enables
-        # streaming authentication, and recent images enable it by default even
-        # when no web-interface password is set.  Subtitle mode is overlay-only
-        # and never zaps away from the live service, so the passive DVB mini-TS
-        # tap stays readable and needs no authentication at all.  DreamOS has
-        # used this transport all along; streamproxy remains the fallback.
+        # streaming authentication. In the live overlay path, the passive
+        # DVB tap stays readable without authentication.
         capture_input = context["source_url"]
         audio_stream = context["audio_stream"]
         tap_stdout = None
@@ -182,10 +179,7 @@ class SubtitleEngine(EngineProcesses):
             "udp://127.0.0.1:%d?fifo_size=4096&overrun_nonfatal=1&"
             "buffer_size=524288" % int(context["live_ts_udp_port"])
         )
-        # Delayed subtitles are currently DreamOS-only. Keep the same small
-        # probe used by the proven passive 1.1.9 path rather than inheriting
-        # AudioEngine's 1 MB probe; otherwise option B would accidentally add
-        # capture startup latency before Gemini even sees the live speech.
+        # Keep DreamOS's small probe to limit capture startup latency.
         if context["capture_backend"].get("mode") == "dreamos-raw-pcm":
             capture_args = [
                 context["ffmpeg_path"], "-nostdin", "-hide_banner",
@@ -269,11 +263,14 @@ class SubtitleEngine(EngineProcesses):
                 "-copyts", "-start_at_zero", "-copytb", "1",
                 "-fflags", "+discardcorrupt",
             ])
+        video_stream = "0:v:0"
+        if is_oe and context.get("video_pid") is not None:
+            video_stream = "0:i:0x%X" % int(context["video_pid"])
         args.extend([
             "-thread_queue_size", "1024",
             "-probesize", "1000000", "-analyzeduration", "1000000",
             "-scan_all_pmts", "1", "-f", "mpegts", "-i", "pipe:0",
-            "-map", "0:v:0", "-map", context["audio_stream"],
+            "-map", video_stream, "-map", context["audio_stream"],
         ])
         if is_oe:
             args.extend(["-fps_mode", "passthrough"])
@@ -322,6 +319,12 @@ class SubtitleEngine(EngineProcesses):
             context["source_url"], "%.3f" % self.relay_delay,
             str(context["live_ts_udp_port"]), context["relay_state_file"],
         ]
+        if context["is_oe_alliance"]:
+            video_pid = context.get("video_pid")
+            pids = (context.get("audio_pid"), context.get("pmt_pid"),
+                    video_pid, context.get("pcr_pid") or video_pid)
+            if None not in pids:
+                relay_args.extend(str(int(pid)) for pid in pids)
         self.relay_process = r["spawn"](
             relay_args, stdout=subprocess.PIPE, latency_sensitive=True,
         )
@@ -355,8 +358,7 @@ class SubtitleEngine(EngineProcesses):
         return True
 
     def start(self, context):
-        delayed = (not context.get("is_oe_alliance") and
-                   float(context.get("subtitle_fixed_delay", 0.0)) > 0.0)
+        delayed = float(context.get("subtitle_fixed_delay", 0.0)) > 0.0
         if delayed:
             return self._start_delayed_transport(context)
 

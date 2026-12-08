@@ -7,7 +7,7 @@ from test_plugin_smoke import load_plugin
 
 
 ROOT = os.path.dirname(os.path.dirname(__file__))
-IPK_NAME = "enigma2-plugin-extensions-e2dub_5.9.12-r1_all.ipk"
+IPK_NAME = "enigma2-plugin-extensions-e2dub_5.9.17-r1_all.ipk"
 
 
 class UniversalOEAllianceTests(unittest.TestCase):
@@ -55,7 +55,7 @@ class UniversalOEAllianceTests(unittest.TestCase):
                           mode="r:gz") as control_tar:
             control = control_tar.extractfile("./control").read()
             self.assertIn(b"Package: enigma2-plugin-extensions-e2dub\n", control)
-            self.assertIn(b"Version: 5.9.12-r1", control)
+            self.assertIn(b"Version: 5.9.17-r1", control)
             self.assertIn(b"Architecture: all", control)
             self.assertIn(b"python3-core", control)
             self.assertIn(

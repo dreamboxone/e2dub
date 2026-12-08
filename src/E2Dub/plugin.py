@@ -161,20 +161,10 @@ VUPLUS_4K_MODEL_ALIASES = (
     "duo4k", "duo4kse",
 )
 DREAMBOX_4K_MACHINES = ("dm900", "dm920")
-# DreamOS subtitle synchronization uses a user-selectable fixed viewer A/V
-# delay. Gemini is fed from the relay's zero-delay live tap; only the viewer's
-# original DVB picture+audio are delayed. The selected target is split between
-# a bounded RAM relay and a 100 ms native HTTP/TS jitter reservoir so the two
-# buffering layers do not accidentally add together. Playback remains 1.000x
-# with no seek, Timeshift, catch-up, video encode, or audio encode.
-# Gemini needs roughly 2.7-4 s from live speech to finished text, so a viewer
-# delay capped at 1.5 s could never bring subtitles into sync no matter what
-# the user picked.  Reach 6.5 s, but keep 0.1 s steps only where lip-sync
-# tuning is delicate; coarser steps above 2 s keep the option usable with
-# left/right instead of demanding fifty key presses.
+# Gemini receives the live tap while the receiver plays the buffered DVB
+# picture and original audio. Both profiles expose the same viewer delay.
 SUBTITLE_AV_DELAY_CHOICES = tuple(
-    ["%.2f" % (tenths / 10.0) for tenths in range(6, 21)] +
-    ["%.2f" % (quarters / 4.0) for quarters in range(9, 27)]
+    "%.2f" % (quarters / 4.0) for quarters in range(20, 27)
 )
 SUBTITLE_AV_DELAY_DEFAULT = "5.00"
 # FFmpeg remuxes with a 200 ms interleave window, so a 100 ms native
@@ -291,7 +281,7 @@ FONT_NAME = FONT_OPTIONS[SUBTITLE_FONT_DEFAULT][1]
 REGISTERED_FONT_KEYS = set()
 CONTROLLER = None
 INTEGRITY_CACHE = [None]
-VERSION = "5.9.12"
+VERSION = "5.9.17"
 MAX_PIPELINE_RETRIES = 3
 MAX_BACKGROUND_RETRIES = 3
 HEALTH_LOG_INTERVAL = 30
@@ -1647,7 +1637,7 @@ class E2DubController(object):
         return value if value in ("audio", "subtitles") else "audio"
 
     def subtitle_fixed_delay(self):
-        """Return the selected DreamOS viewer A/V delay for subtitles."""
+        """Return the selected viewer A/V delay for subtitles."""
         try:
             value = str(config.plugins.e2dub.subtitle.avDelay.value)
         except Exception:
@@ -1657,7 +1647,7 @@ class E2DubController(object):
         return float(value)
 
     def adjust_subtitle_av_delay(self, direction):
-        """Adjust the fixed viewer delay in safe 100 ms steps."""
+        """Adjust the fixed viewer delay by one menu step."""
         setting = config.plugins.e2dub.subtitle.avDelay
         try:
             current = str(setting.value)
@@ -1677,9 +1667,7 @@ class E2DubController(object):
         return float(setting.value)
 
     def _uses_delayed_subtitle_transport(self):
-        """DreamOS-only selected A/V delay; OE subtitles remain overlay-only."""
         return (self.output_mode() == "subtitles" and
-                not is_oe_alliance_profile() and
                 self.subtitle_fixed_delay() > 0.0)
 
     def _uses_local_media_transport(self):
@@ -1690,6 +1678,8 @@ class E2DubController(object):
     def _stream_buffer_duration_ms(self):
         """Return the mode-specific native HTTP/TS jitter reservoir."""
         if self._uses_delayed_subtitle_transport():
+            if is_oe_alliance_profile():
+                return 0
             return min(SUBTITLE_STREAM_BUFFER_DURATION_MS,
                        int(round(self.subtitle_fixed_delay() * 1000.0)))
         return LOCAL_STREAM_BUFFER_DURATION_MS
@@ -1698,10 +1688,7 @@ class E2DubController(object):
         """Keep total subtitle A/V delay equal to the selected target."""
         if not self._uses_delayed_subtitle_transport():
             return 0.0
-        native = min(
-            self.subtitle_fixed_delay(),
-            SUBTITLE_STREAM_BUFFER_DURATION_MS / 1000.0,
-        )
+        native = self._stream_buffer_duration_ms() / 1000.0
         return max(0.0, self.subtitle_fixed_delay() - native)
 
     def set_output_mode(self, value):
@@ -1797,6 +1784,10 @@ class E2DubController(object):
 
     def subtitle_overlay_delay(self):
         """Apply manual subtitle correction only to the text overlay clock."""
+        if is_oe_alliance_profile() and self._uses_delayed_subtitle_transport():
+            # The old OE menu stored a different control here. Its setting
+            # must not add another delay after upgrading to buffered playback.
+            return 0.0
         # A negative value is best-effort: it advances an event only when its
         # monotonic deadline is still in the future, otherwise it displays as
         # soon as Gemini has supplied the complete phrase.
@@ -1804,9 +1795,6 @@ class E2DubController(object):
 
     def adjust_sync_delay(self, direction, mode):
         setting, choices = self._sync_correction_setting(mode)
-        if mode == "subtitles" and is_oe_alliance_profile():
-            # Live DVB playback cannot show text before it is available.
-            choices = choices[choices.index("0.00"):]
         try:
             current = str(setting.value)
         except Exception:
@@ -2820,11 +2808,11 @@ class E2DubController(object):
 
         source_url = "http://127.0.0.1:8001/%s" % ref_text
         output_mode = self.output_mode()
-        # OE-Alliance Audio mode uses a direct DVB demux/DVR source in 1.2.4.
-        # Only paths that still need streamproxy should probe its authorization.
+        # A buffered DVB source requires audio, PMT and video PIDs. When
+        # they are unavailable, check the streamproxy fallback up front.
         if (is_oe_alliance_profile() and output_mode != "audio" and
-                (self.original_audio_pid is None or
-                 self._current_pmt_pid() is None)):
+                None in (self.original_audio_pid, self._current_pmt_pid(),
+                         self._current_video_pid())):
             access = streamproxy_access_probe(source_url)
             self._log(
                 "Streamproxy preflight: kind=%s code=%s detail=%s" %
@@ -3170,7 +3158,7 @@ class E2DubController(object):
             # allocated.  Reserve it before zapping away, otherwise the source
             # PCM dies ~5s later and the media watchdog restarts the pipeline
             # forever.  Streamproxy used to provide this hold implicitly.
-            if is_oe_alliance_profile() and self.output_mode() == "audio":
+            if is_oe_alliance_profile():
                 self._pin_tuner(self.original_ref)
             self.session.nav.playService(local_ref)
             self._reset_stream_buffer()
@@ -3226,11 +3214,11 @@ class E2DubController(object):
                     )
             if delayed_subtitles:
                 self._log(
-                    "DreamOS subtitle viewer switched to selected %.0f ms A/V "
+                    "Subtitle viewer switched to selected %.0f ms A/V "
                     "timeline (RAM=%.0fms native=%dms playback=1.000x)" %
                     (self.subtitle_fixed_delay() * 1000.0,
                      self._subtitle_relay_delay() * 1000.0,
-                     SUBTITLE_STREAM_BUFFER_DURATION_MS)
+                     self._stream_buffer_duration_ms())
                 )
             else:
                 self._log(
@@ -5132,10 +5120,7 @@ class E2DubScreen(Screen):
         self["subtitle_background_value"] = Label("")
         self["audio_sync_title"] = Label("Audio sync")
         self["audio_sync_value"] = Label("")
-        self["subtitle_sync_title"] = Label(
-            "Subtitle text delay" if is_oe_alliance_profile()
-            else "Subtitle A/V delay"
-        )
+        self["subtitle_sync_title"] = Label("Subtitle A/V delay")
         self["subtitle_sync_value"] = Label("")
         self["volume_title"] = Label("Original Volume")
         self["volume_bar"] = MultiPixmap()
@@ -5459,10 +5444,7 @@ class E2DubScreen(Screen):
         )
 
     def _show_subtitle_delay(self):
-        if is_oe_alliance_profile():
-            delay = max(0.0, self.controller.subtitle_overlay_delay())
-        else:
-            delay = self.controller.subtitle_fixed_delay()
+        delay = self.controller.subtitle_fixed_delay()
         delay_ms = int(round(delay * 1000.0))
         self["subtitle_sync_value"].setText("<  %d ms  >" % delay_ms)
 
@@ -5480,10 +5462,7 @@ class E2DubScreen(Screen):
                     "Stop before changing subtitle delay"
                 )
                 return
-            if is_oe_alliance_profile():
-                self.controller.adjust_sync_delay(direction, "subtitles")
-            else:
-                self.controller.adjust_subtitle_av_delay(direction)
+            self.controller.adjust_subtitle_av_delay(direction)
             self._show_subtitle_delay()
         except Exception as error:
             safe_log("Could not adjust subtitle delay: %s" % error)

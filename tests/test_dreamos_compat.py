@@ -132,11 +132,7 @@ class DreamOSCompatibilityTests(unittest.TestCase):
 
     def test_subtitle_av_delay_uses_ram_transport_without_timeshift(self):
         self.assertIn('SUBTITLE_AV_DELAY_DEFAULT = "5.00"', self.source)
-        # Gemini needs ~2.7-4 s to produce finished text, so the viewer
-        # delay must be able to exceed that; fine 0.1 s steps are kept
-        # only below 2 s where lip-sync tuning is delicate.
-        self.assertIn('for tenths in range(6, 21)', self.source)
-        self.assertIn('for quarters in range(9, 27)', self.source)
+        self.assertIn('for quarters in range(20, 27)', self.source)
         start = self.source.split("def _start_pipeline(self, ref):", 1)[1].split("def _local_output", 1)[0]
         self.assertNotIn("_prepare_native_timeshift", start)
         self.assertNotIn("_activate_native_timeshift_sync", start)

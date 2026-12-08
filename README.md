@@ -1,9 +1,9 @@
-# E2Dub 5.9.12-r1
+# E2Dub 5.9.17-r1
 
 E2Dub translates live TV audio into Persian or Arabic subtitles or dubbed audio on supported 4K Enigma2 receivers.
 
-- DreamOS uses the DEB package. The subtitle A/V delay controls the viewer's video and audio timeline.
-- OE-Alliance uses the IPK package. The subtitle text delay controls when translated text appears. Stop and start subtitle mode to apply a new value.
+- Use DEB for DreamOS and IPK for OE-Alliance.
+- Both packages offer Subtitle A/V delay from 5000 to 6500 ms in 250 ms steps. The default is 5000 ms. Stop subtitle mode before changing the delay.
 
 Run `python build_release.py` to build both packages. Official packages require the publisher's matching Ed25519 signing key. The build reads the key from the path in `E2DUB_SIGNING_KEY` or the default location in `build_signing.py`.
 

@@ -43,8 +43,7 @@ class NativeReservoirTests(unittest.TestCase):
         """Enlarging the reservoir must not enlarge the selected A/V delay."""
         body = source().split("def _subtitle_relay_delay(self):", 1)[1]
         body = body.split("\n    def ", 1)[0]
-        self.assertIn("min(", body)
-        self.assertIn("SUBTITLE_STREAM_BUFFER_DURATION_MS", body)
+        self.assertIn("self._stream_buffer_duration_ms()", body)
         self.assertIn("self.subtitle_fixed_delay() - native", body)
 
 

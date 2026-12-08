@@ -361,6 +361,23 @@ class EngineSplitTests(unittest.TestCase):
         self.assertTrue(spawned[3][3].get("latency_sensitive"))
         self.assertTrue(spawned[4][3].get("latency_sensitive"))
 
+        spawned[:] = []
+        engine = engine_module.SubtitleEngine({"spawn": spawn, "log": lambda message: None})
+        context.update(
+            is_oe_alliance=True, video_pid=0x200,
+            capture_backend={"mode": "ffmpeg-raw-pcm"},
+            subtitle_fixed_delay=5.0, subtitle_relay_delay=5.0,
+            subtitle_av_delay=5.0, subtitle_native_buffer_ms=0,
+        )
+        self.assertTrue(engine.start(context))
+        capture, helper, relay, remux, http = [item[0] for item in spawned]
+        self.assertEqual(capture[capture.index("-map") + 1], "0:i:0x123")
+        self.assertEqual(helper[-2:], ["--av-delay", "5.00"])
+        self.assertEqual(relay[4], "5.000")
+        self.assertEqual(relay[-4:], ["291", "256", "512", "512"])
+        self.assertEqual(remux[remux.index("-map") + 1], "0:i:0x200")
+        self.assertEqual(remux[remux.index("-c:a") + 1], "copy")
+
 
 class PluginRecoveryTests(unittest.TestCase):
     def _plugin_test_support(self):

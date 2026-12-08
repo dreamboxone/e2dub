@@ -39,7 +39,7 @@ def python3_source(path):
 NL = bytes(bytearray([10]))
 ROOT = pathlib.Path(__file__).resolve().parent
 OUTPUTS = pathlib.Path(os.environ.get("E2DUB_OUTPUT_DIR", str(ROOT / "dist")))
-PACKAGE_NAME = "enigma2-plugin-extensions-e2dub_5.9.12-r1_all.ipk"
+PACKAGE_NAME = "enigma2-plugin-extensions-e2dub_5.9.17-r1_all.ipk"
 PROFILE = b"".join((
     b"# -*- coding: utf-8 -*-" + NL,
     b"# E2Dub - Copyright (c) 2026 Routekernel. All rights reserved." + NL,
@@ -91,7 +91,7 @@ def build():
              make_volume_png(level), 0o644)
         )
     append_signed_manifest(
-        data_entries, plugin_root, "5.9.12-r1-oealliance-universal"
+        data_entries, plugin_root, "5.9.17-r1-oealliance-universal"
     )
     data_entries.append(
         (doc_root + "README.me", public_readme_bytes(), 0o644)

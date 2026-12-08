@@ -23,10 +23,10 @@ class ReleaseAssetTests(unittest.TestCase):
         with open(build_path, "r", encoding="utf-8") as handle:
             build = handle.read()
         self.assertIn(
-            'PACKAGE_NAME = "enigma2-plugin-extensions-e2dub_5.9.12-r1_all.deb"',
+            'PACKAGE_NAME = "enigma2-plugin-extensions-e2dub_5.9.17-r1_all.deb"',
             build,
         )
-        self.assertNotIn("_5.9.12_arm64.deb", build)
+        self.assertNotIn("_5.9.17_arm64.deb", build)
 
     def test_plugin_logo_is_compact_png(self):
         path = os.path.join(ROOT, "src", "E2Dub", "plugin.png")
@@ -69,7 +69,7 @@ class ReleaseAssetTests(unittest.TestCase):
         path = os.path.join(ROOT, "src", "E2Dub", "plugin.py")
         with open(path, "r", encoding="utf-8") as handle:
             source = handle.read()
-        self.assertIn('VERSION = "5.9.12"', source)
+        self.assertIn('VERSION = "5.9.17"', source)
         self.assertIn('<widget name="version"', source)
         self.assertIn('Label(VERSION)', source)
 

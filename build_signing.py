@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 
 ROOT = pathlib.Path(__file__).resolve().parent
-VERSION = "5.9.12"
+VERSION = "5.9.17"
 DEFAULT_KEY = pathlib.Path.home() / ".e2dub-signing" / "ed25519-private.key"
 SIGNED_FILES = {
     "__init__.py", "platform_profile.py", "plugin.py", "e2dub_runtime.py", "integrity.py",
@@ -118,8 +118,8 @@ def write_artifact_sidecars(path):
     data = path.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     signature = private_key_for_build().sign(data)
-    path.with_name(path.name + ".sha256").write_text(
-        "%s  %s\n" % (digest, path.name), encoding="ascii"
+    path.with_name(path.name + ".sha256").write_bytes(
+        ("%s  %s\n" % (digest, path.name)).encode("ascii")
     )
     path.with_name(path.name + ".sig").write_bytes(
         base64.b64encode(signature) + b"\n"

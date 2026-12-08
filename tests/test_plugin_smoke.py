@@ -407,14 +407,16 @@ class PluginSmokeTests(unittest.TestCase):
         self.assertAlmostEqual(controller._subtitle_relay_delay(), 4.25)
         self.assertTrue(controller._uses_local_media_transport())
 
-    def test_oe_alliance_subtitles_never_use_local_media_transport(self):
+    def test_oe_alliance_subtitles_use_full_delay_in_ram(self):
         plugin = load_plugin()
         plugin.PLATFORM_PROFILE = plugin.UNIVERSAL_OE_ALLIANCE_PROFILE
         plugin.config.plugins.e2dub.outputMode.value = "subtitles"
         plugin.config.plugins.e2dub.subtitle.syncCorrection.value = "0.75"
         controller = plugin.E2DubController(FakeSession())
-        self.assertFalse(controller._uses_local_media_transport())
-        self.assertEqual(controller.subtitle_overlay_delay(), 0.75)
+        self.assertTrue(controller._uses_local_media_transport())
+        self.assertEqual(controller._stream_buffer_duration_ms(), 0)
+        self.assertEqual(controller._subtitle_relay_delay(), 5.0)
+        self.assertEqual(controller.subtitle_overlay_delay(), 0.0)
 
     def test_dreamos_buffer_configuration_is_skipped_for_live_subtitles(self):
         plugin = load_plugin()
@@ -1148,26 +1150,26 @@ class PluginSmokeTests(unittest.TestCase):
         self.assertEqual(screen["subtitle_sync_value"].text,
                          "<  5000 ms  >")
 
-        # Row 8 is now the fixed DreamOS viewer A/V delay.
+        # Row 8 controls the fixed viewer A/V delay.
         screen.controller.set_output_mode("subtitles")
         screen._show_output_mode()
         screen._down()
         screen._left()
-        self.assertAlmostEqual(screen.controller.subtitle_fixed_delay(), 4.75)
+        self.assertAlmostEqual(screen.controller.subtitle_fixed_delay(), 5.0)
         self.assertEqual(screen["subtitle_sync_value"].text,
-                         "<  4750 ms  >")
+                         "<  5000 ms  >")
         self.assertEqual(screen.controller.sync_correction("subtitles"), 0.0)
         self.assertEqual(screen.controller.subtitle_overlay_delay(), 0.0)
 
         screen.controller.enabled = True
         screen._right()
-        self.assertAlmostEqual(screen.controller.subtitle_fixed_delay(), 4.75)
+        self.assertAlmostEqual(screen.controller.subtitle_fixed_delay(), 5.0)
         self.assertIn("Stop before", screen.controller.status)
         screen.controller.enabled = False
 
         for _index in range(100):
             screen.controller.adjust_subtitle_av_delay(-1)
-        self.assertAlmostEqual(screen.controller.subtitle_fixed_delay(), 0.6)
+        self.assertAlmostEqual(screen.controller.subtitle_fixed_delay(), 5.0)
         for _index in range(100):
             screen.controller.adjust_subtitle_av_delay(1)
         self.assertAlmostEqual(screen.controller.subtitle_fixed_delay(), 6.5)
@@ -1181,25 +1183,26 @@ class PluginSmokeTests(unittest.TestCase):
         self.assertEqual(screen.controller.sync_correction("subtitles"), 3.5)
         self.assertEqual(screen.controller.subtitle_overlay_delay(), 3.5)
 
-    def test_oe_alliance_subtitle_menu_delay_controls_overlay_timing(self):
+    def test_oe_alliance_subtitle_menu_controls_viewer_delay(self):
         plugin = load_plugin()
         plugin.PLATFORM_PROFILE = plugin.UNIVERSAL_OE_ALLIANCE_PROFILE
         plugin.config.plugins.e2dub.outputMode.value = "subtitles"
-        plugin.config.plugins.e2dub.subtitle.syncCorrection.value = "-0.25"
+        plugin.config.plugins.e2dub.subtitle.avDelay.value = "3.50"
+        plugin.config.plugins.e2dub.subtitle.syncCorrection.value = "3.50"
         session = FakeSession()
         screen = plugin.E2DubScreen(session)
         screen._selection_index = plugin.MENU_ROW_SUBTITLE_DELAY
         self.assertEqual(screen["subtitle_sync_title"].text,
-                         "Subtitle text delay")
-        self.assertEqual(screen["subtitle_sync_value"].text, "<  0 ms  >")
+                         "Subtitle A/V delay")
+        self.assertEqual(screen["subtitle_sync_value"].text, "<  5000 ms  >")
 
         screen._left()
-        self.assertEqual(screen.controller.subtitle_overlay_delay(), 0.0)
-        screen._right()
-        self.assertEqual(screen["subtitle_sync_value"].text, "<  250 ms  >")
-        self.assertEqual(screen.controller.subtitle_overlay_delay(), 0.25)
         self.assertEqual(screen.controller.subtitle_fixed_delay(), 5.0)
-        self.assertFalse(screen.controller._uses_local_media_transport())
+        screen._right()
+        self.assertEqual(screen["subtitle_sync_value"].text, "<  5250 ms  >")
+        self.assertEqual(screen.controller.subtitle_overlay_delay(), 0.0)
+        self.assertEqual(screen.controller.subtitle_fixed_delay(), 5.25)
+        self.assertTrue(screen.controller._uses_local_media_transport())
 
         with tempfile.TemporaryDirectory() as directory:
             plugin.SUBTITLE_STATE_FILE = os.path.join(directory, "subtitle")
@@ -1212,11 +1215,11 @@ class PluginSmokeTests(unittest.TestCase):
                     ],
                 }, handle)
             overlay = plugin.E2DubSubtitleOverlay(session)
-            clock = [100.24]
+            clock = [99.99]
             plugin.steady_time = lambda: clock[0]
             overlay._refresh()
             self.assertFalse(overlay["subtitle"].visible)
-            clock[0] = 100.25
+            clock[0] = 100.0
             overlay._refresh()
             self.assertTrue(overlay["subtitle"].visible)
             self.assertEqual(overlay["subtitle"].text, "Subtitle")
@@ -1484,15 +1487,15 @@ class PluginSmokeTests(unittest.TestCase):
             plugin.image_identity = lambda: "distro=openatv|version=7.5.1"
             plugin.os.uname = lambda: ("Linux", "box", "x", "x", "aarch64")
             line = plugin.runtime_environment_line(
-                "5.9.12-r1-oealliance-universal"
+                "5.9.17-r1-oealliance-universal"
             )
         finally:
             plugin.receiver_identity = old_receiver
             plugin.image_identity = old_image
             plugin.os.uname = old_uname
 
-        self.assertIn("version=5.9.12", line)
-        self.assertIn("build=5.9.12-r1-oealliance-universal", line)
+        self.assertIn("version=5.9.17", line)
+        self.assertIn("build=5.9.17-r1-oealliance-universal", line)
         self.assertIn("package=ipk", line)
         self.assertIn("profile=", line)
         self.assertIn("machine=", line)
@@ -2164,7 +2167,7 @@ class PluginSmokeTests(unittest.TestCase):
         plugin = load_plugin()
         screen = plugin.E2DubScreen(FakeSession())
         self.assertEqual(screen["telegram"].text, "t.me/Routekernel1")
-        self.assertEqual(screen["version"].text, "5.9.12")
+        self.assertEqual(screen["version"].text, "5.9.17")
 
     def test_compatibility_screen_keeps_controls_without_multipixmap_skin(self):
         plugin = load_plugin()

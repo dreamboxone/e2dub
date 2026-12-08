@@ -36,7 +36,7 @@ class Dreambox4KOEAllianceTests(unittest.TestCase):
     def test_common_built_ipk_supports_dreambox_and_has_no_native_binary(self):
         path = os.path.join(
             ROOT, "dist",
-            "enigma2-plugin-extensions-e2dub_5.9.12-r1_all.ipk",
+            "enigma2-plugin-extensions-e2dub_5.9.17-r1_all.ipk",
         )
         with open(path, "rb") as handle:
             archive = handle.read()
@@ -56,7 +56,7 @@ class Dreambox4KOEAllianceTests(unittest.TestCase):
                           mode="r:gz") as control_tar:
             control = control_tar.extractfile("./control").read()
             self.assertIn(b"Architecture: all", control)
-            self.assertIn(b"Version: 5.9.12-r1", control)
+            self.assertIn(b"Version: 5.9.17-r1", control)
 
         prefix = "./usr/lib/enigma2/python/Plugins/Extensions/E2Dub/"
         with tarfile.open(fileobj=io.BytesIO(members["data.tar.gz"]),

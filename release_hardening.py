@@ -256,7 +256,7 @@ def license_bytes():
 
 def public_readme_bytes():
     """Minimal package documentation; detailed development notes stay local."""
-    return (u"""# E2Dub 5.9.12-r1\n\nE2Dub provides live AI subtitle or audio translation for supported 4K Enigma2 receivers.\n\nPublic packages:\n- DEB: DreamOS / supported DEB-based 4K Enigma2 systems\n- IPK: supported OE-Alliance 4K Enigma2 systems\n\nAPI key:\n- DreamOS/DEB: /root/apikey.txt\n- OE-Alliance/IPK: /home/root/apikey.txt\n\nRuntime log:\n- /tmp/e2dub.log\n\nThe package verifies publisher integrity at installation/runtime. Internal implementation details are intentionally not included in public package documentation.\n\nPublisher: Routekernel
+    return (u"""# E2Dub 5.9.17-r1\n\nE2Dub provides live AI subtitle or audio translation for supported 4K Enigma2 receivers.\n\nPublic packages:\n- DEB: DreamOS / supported DEB-based 4K Enigma2 systems\n- IPK: supported OE-Alliance 4K Enigma2 systems\n\nAPI key:\n- DreamOS/DEB: /root/apikey.txt\n- OE-Alliance/IPK: /home/root/apikey.txt\n\nRuntime log:\n- /tmp/e2dub.log\n\nThe package verifies publisher integrity at installation/runtime. Internal implementation details are intentionally not included in public package documentation.\n\nPublisher: Routekernel
 
 Copyright (c) 2026 Routekernel. All rights reserved.
 Proprietary software. Redistribution, modification, reverse engineering or

@@ -20,7 +20,7 @@ from release_hardening import (
 
 ROOT = pathlib.Path(__file__).resolve().parent
 OUTPUTS = pathlib.Path(os.environ.get("E2DUB_OUTPUT_DIR", str(ROOT / "dist")))
-PACKAGE_NAME = "enigma2-plugin-extensions-e2dub_5.9.12-r1_all.deb"
+PACKAGE_NAME = "enigma2-plugin-extensions-e2dub_5.9.17-r1_all.deb"
 
 
 def add_bytes(tar, name, data, mode=0o644):
@@ -149,7 +149,7 @@ def build():
     for level in range(21):
         name = "volume_%02d.png" % level
         data_entries.append((plugin_root + name, make_volume_png(level), 0o644))
-    append_signed_manifest(data_entries, plugin_root, "5.9.12-r1-dreamos")
+    append_signed_manifest(data_entries, plugin_root, "5.9.17-r1-dreamos")
     data_entries.append(
         (
             "./usr/share/doc/enigma2-plugin-extensions-e2dub/README.me",
